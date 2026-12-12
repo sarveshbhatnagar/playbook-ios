@@ -53,14 +53,15 @@ struct MainTabView: View {
                 .tabItem { Label("Trades", systemImage: "chart.line.uptrend.xyaxis") }
                 .badge(store.ledger.openTrades.count)
                 .tag(1)
+            ChartsView()
+                .tabItem { Label("Charts", systemImage: "chart.xyaxis.line") }
+                .tag(2)
             PlaybooksView()
                 .tabItem { Label("Playbooks", systemImage: "book.closed") }
-                .tag(2)
-            StatsView()
-                .tabItem { Label("Stats", systemImage: "chart.bar") }
                 .tag(3)
             MoreView()
                 .tabItem { Label("More", systemImage: "ellipsis.circle") }
+                .badge(store.ledger.unreviewedClosed.count)
                 .tag(4)
         }
     }

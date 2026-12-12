@@ -4,11 +4,26 @@ import SwiftUI
 struct MoreView: View {
     @Environment(AuthManager.self) private var auth
     @Environment(LedgerStore.self) private var store
+    // `-open reviews` on launch pushes Reviews (used for screenshots).
+    @State private var openReviews = UserDefaults.standard.string(forKey: "open") == "reviews"
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
+                    NavigationLink { ReviewsView() } label: {
+                        HStack {
+                            Label("Reviews · \(store.ledger.tradeReviews.count)", systemImage: "magnifyingglass")
+                            Spacer()
+                            let owed = store.ledger.unreviewedClosed.count
+                            if owed > 0 {
+                                Text("\(owed) to review").font(Theme.mono(11)).foregroundStyle(Theme.orange)
+                            }
+                        }
+                    }
+                    NavigationLink { StatsView() } label: {
+                        Label("Stats", systemImage: "chart.bar")
+                    }
                     NavigationLink { LearningsView() } label: {
                         Label("Learnings · \(store.ledger.learnings.count)", systemImage: "lightbulb")
                     }
@@ -46,6 +61,7 @@ struct MoreView: View {
             .scrollContentBackground(.hidden)
             .background(Theme.bg)
             .navigationTitle("More")
+            .navigationDestination(isPresented: $openReviews) { ReviewsView() }
         }
     }
 

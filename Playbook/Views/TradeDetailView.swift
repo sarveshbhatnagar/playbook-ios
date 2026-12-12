@@ -10,13 +10,17 @@ struct TradeDetailView: View {
     @State private var confirmDelete = false
     @State private var mark = ""
     @State private var logNote = ""
+    @State private var reviewing: ReviewsView.EditorTarget?
 
     var body: some View {
         if let t = store.ledger.trade(id: tradeID) {
             let pb = store.ledger.playbook(id: t.pbId)
             Screen(title: t.ticker) {
                 header(t, pb)
-                if t.status == .closed { outcome(t) }
+                if t.status == .closed {
+                    outcome(t)
+                    reviewCard(t)
+                }
                 planCard(t, pb)
                 if t.status == .open, !t.checklist.isEmpty { checklistCard(t) }
                 if t.status != .planned { logsCard(t) }
@@ -32,6 +36,7 @@ struct TradeDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $editing) { TradeEditorView(tradeID: t.id) }
             .sheet(isPresented: $closing) { CloseTradeView(tradeID: t.id) }
+            .sheet(item: $reviewing) { r in ReviewEditorView(draft: r.draft) }
             .confirmationDialog(
                 "Delete \(t.ticker)?", isPresented: $confirmDelete, titleVisibility: .visible
             ) {
@@ -47,6 +52,28 @@ struct TradeDetailView: View {
         } else {
             Text("This trade was removed.").foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.bg)
+        }
+    }
+
+    @ViewBuilder
+    private func reviewCard(_ t: Trade) -> some View {
+        let mine = store.ledger.tradeReviews.filter { $0.tradeIds.contains(t.id) }
+        if mine.isEmpty {
+            Button {
+                var d = ReviewDraft(tradeId: t.id)
+                d.prefill(from: t)
+                reviewing = .init(draft: d)
+            } label: {
+                Label("Review this trade", systemImage: "magnifyingglass")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .tint(Theme.gold)
+        } else {
+            ForEach(mine) { r in
+                NavigationLink { ReviewDetailView(reviewId: r.id) } label: { ReviewCard(review: r) }
+                    .buttonStyle(.plain)
+            }
         }
     }
 
