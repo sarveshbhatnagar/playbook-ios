@@ -67,6 +67,11 @@ public struct RobinhoodStatus: Decodable, Equatable, Sendable {
     public let connected: Bool
     public let lastSyncAt: Double?
     public let reconnect: Bool
+
+    public init(configured: Bool, connected: Bool, lastSyncAt: Double?, reconnect: Bool) {
+        self.configured = configured; self.connected = connected
+        self.lastSyncAt = lastSyncAt; self.reconnect = reconnect
+    }
 }
 
 public struct RobinhoodActionResponse: Decodable, Sendable {
