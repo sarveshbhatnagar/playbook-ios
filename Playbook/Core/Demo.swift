@@ -36,6 +36,7 @@ enum Demo {
             {"id":"ln1","date":"\(day(-12))","ts":1,"text":"Never size up right after a win.","tag":"Risk","pinned":true},
             {"id":"ln2","date":"\(day(-6))","ts":2,"text":"The time exit is part of the plan, not a suggestion.","tag":"Exits","pinned":false}
           ],
+          "coachDaily": {"date":"\(Dates.iso())","text":"Your last three closes matched the playbook and averaged +1.2R. The one drift was NFLX, sized up after a win. Today: one setup, planned size, no adds."},
           "tradeReviews": [], "reviewSkips": [], "learnInsights": null, "preTradeQs": [], "indices": [], "chartSettings": null, "rhIgnored": []
         }
         """

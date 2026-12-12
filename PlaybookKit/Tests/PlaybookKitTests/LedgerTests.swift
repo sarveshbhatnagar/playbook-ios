@@ -119,4 +119,26 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(items.first { $0.name == "prompt" }?.value, "select_account")
         XCTAssertEqual(url.path, "/api/mobile/auth/start")
     }
+
+    func testCoachDailyAndAttachments() throws {
+        var l = try decode()
+        XCTAssertNil(l.coachDaily)
+        l.coachDaily = (date: "2026-12-12", text: "Hold stops.")
+        XCTAssertEqual(l.coachDaily?.text, "Hold stops.")
+        var t = Trade(raw: [
+            "id": "t9",
+            "images": [["id": "img1", "mime": "image/png", "name": "a.png"], ["kind": "index", "def": ["x": 1]]],
+            "logs": [["date": "2026-12-01", "images": [["id": "img2", "mime": "image/jpeg"]]]],
+        ])
+        XCTAssertEqual(t.allImages.map(\.id), ["img1", "img2"])
+        t.images = t.images + [Attachment(raw: ["id": "img3", "mime": "image/png"])]
+        XCTAssertEqual(t.images.count, 3, "non-image attachments are kept")
+    }
+
+    func testBarSeries() throws {
+        let json = #"{"ok":true,"series":{"SPY":{"d":["2026-12-10","2026-12-11"],"o":[1,2],"h":[2,3],"l":[0.5,1.5],"c":[1.5,2.5],"v":[100,200]}},"errors":{}}"#
+        let res = try JSONDecoder().decode(BarsResponse.self, from: Data(json.utf8))
+        XCTAssertEqual(res.series["SPY"]?.bars.last?.c, 2.5)
+        XCTAssertEqual(res.series["SPY"]?.count, 2)
+    }
 }

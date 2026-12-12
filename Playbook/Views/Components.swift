@@ -160,7 +160,10 @@ struct Screen<Content: View>: View {
         .background(Theme.bg)
         .navigationTitle(title)
         .toolbarBackground(Theme.bg, for: .navigationBar)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { SyncBadge() } }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { SyncBadge() }
+            ToolbarItem(placement: .topBarTrailing) { CoachButton() }
+        }
         .refreshable { await store.refresh() }
         .alert(
             "Not saved",

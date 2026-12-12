@@ -26,10 +26,7 @@ struct TradeDetailView: View {
                         Text(t.notes).font(Theme.serif(16)).foregroundStyle(Theme.text2)
                     }
                 }
-                if t.imageCount > 0 {
-                    Text("\(t.imageCount) chart\(t.imageCount == 1 ? "" : "s") attached. Open revalent.ai to see them.")
-                        .font(.footnote).foregroundStyle(Theme.dim)
-                }
+                TradeAttachmentsCard(tradeID: t.id)
                 actions(t)
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -227,6 +224,7 @@ struct TradeDetailView: View {
 struct CloseTradeView: View {
     let tradeID: String
     @Environment(LedgerStore.self) private var store
+    @Environment(CoachModel.self) private var coach
     @Environment(\.dismiss) private var dismiss
 
     @State private var exitDate = Date()
@@ -351,8 +349,29 @@ struct CloseTradeView: View {
         t.set("well", well.trimmingCharacters(in: .whitespacesAndNewlines))
         t.set("mistake", mistake.trimmingCharacters(in: .whitespacesAndNewlines))
         t.set("lesson", lesson.trimmingCharacters(in: .whitespacesAndNewlines))
+        let firstClose = trade?.status != .closed
         store.update { $0.upsert(t) }
         UINotificationFeedbackGenerator().notificationOccurred(.success)
+        if firstClose { pushDebrief(t) }
         dismiss()
+    }
+
+    /// The debrief the web pushes when a trade closes: against this setup's
+    /// rules and history. Doesn't count against the free cap.
+    private func pushDebrief(_ t: Trade) {
+        let pbName = store.ledger.playbook(id: t.pbId)?.name ?? "none"
+        var facts: [String: JSONValue] = [
+            "outcome": .string(t.wl), "pl": .string(t.pl), "r": t.raw["r"] ?? .null,
+            "maxDrawdown": .string(t.dd), "matchedPlaybook": .string(t.matched),
+            "processGrade": .string(t.grade), "didWell": .string(t.well),
+            "mistake": .string(t.mistake), "lesson": .string(t.lesson),
+        ]
+        facts["tradeLogs"] = .array(t.logs.map { l in
+            l.isAuto && l.note.isEmpty ? ["date": .string(l.date), "mark": .string(l.mark)] : .object(l.raw)
+        })
+        let json = (try? JSONEncoder().encode(facts)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        coach.pushProactive(
+            "I just closed \(t.ticker) (playbook: \(pbName)): \(json). Debrief it against this playbook's rules and my history with it: what I did right, what drifted, and one thing to change next time."
+        )
     }
 }

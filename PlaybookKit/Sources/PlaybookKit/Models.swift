@@ -267,7 +267,36 @@ public struct Trade: JSONRecord, Identifiable, Sendable {
     /// Imported from Robinhood fills.
     public var robinhoodKey: String? { raw["rh"]?["key"]?.stringValue }
 
-    public var imageCount: Int { raw["images"]?.arrayValue?.count ?? 0 }
+    /// Uploaded chart screenshots on the trade itself.
+    public var images: [Attachment] {
+        get { Attachment.list(raw["images"]) }
+        set { raw["images"] = newValue.asJSON }
+    }
+
+    /// Every uploaded image on the trade, its adds, logs and trims.
+    public var allImages: [Attachment] {
+        var out = images
+        for key in ["adds", "logs", "trims"] {
+            for item in raw[key]?.arrayValue ?? [] {
+                out += Attachment.list(item["images"])
+            }
+        }
+        return out.filter(\.isImage)
+    }
+
+    public var imageCount: Int { allImages.count }
+}
+
+/// A file attached to a trade or note. Uploaded images carry
+/// `{ id, name, mime, size, ts }`; index-chart attachments carry a chart
+/// definition instead and have no image to fetch.
+public struct Attachment: JSONRecord, Identifiable, Sendable {
+    public var raw: [String: JSONValue]
+    public init(raw: [String: JSONValue]) { self.raw = raw }
+    public var id: String { string("id") }
+    public var name: String { string("name") }
+    public var mime: String { string("mime") }
+    public var isImage: Bool { !id.isEmpty && mime.hasPrefix("image/") }
 }
 
 /// One day's log in `reviews`, keyed by ISO date.
@@ -311,6 +340,8 @@ public enum Regime: String, CaseIterable, Identifiable, Sendable {
 public struct Note: JSONRecord, Identifiable, Sendable {
     public var raw: [String: JSONValue]
     public init(raw: [String: JSONValue]) { self.raw = raw }
+    public var images: [Attachment] { Attachment.list(raw["images"]).filter(\.isImage) }
+
     public static func new(text: String, now: Date = Date()) -> Note {
         let ms = Int64(now.timeIntervalSince1970 * 1000)
         return Note(raw: [
