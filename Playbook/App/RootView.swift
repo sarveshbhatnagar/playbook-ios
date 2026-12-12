@@ -34,20 +34,27 @@ struct RootView: View {
 
 struct MainTabView: View {
     @Environment(LedgerStore.self) private var store
+    // `-tab N` on launch opens a tab (used for screenshots).
+    @State private var tab = UserDefaults.standard.integer(forKey: "tab")
 
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             TodayView()
                 .tabItem { Label("Today", systemImage: "sun.horizon") }
+                .tag(0)
             TradesView()
                 .tabItem { Label("Trades", systemImage: "chart.line.uptrend.xyaxis") }
                 .badge(store.ledger.openTrades.count)
+                .tag(1)
             PlaybooksView()
                 .tabItem { Label("Playbooks", systemImage: "book.closed") }
+                .tag(2)
             StatsView()
                 .tabItem { Label("Stats", systemImage: "chart.bar") }
+                .tag(3)
             MoreView()
                 .tabItem { Label("More", systemImage: "ellipsis.circle") }
+                .tag(4)
         }
     }
 }

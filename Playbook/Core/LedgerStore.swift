@@ -32,6 +32,13 @@ final class LedgerStore {
 
     init(auth: AuthManager) {
         self.auth = auth
+        if Demo.isOn {
+            ledger = Demo.ledger
+            base = ledger
+            premium = true
+            loaded = true
+            return
+        }
         if let cached = LedgerCache.load(), cached.email == auth.email {
             ledger = cached.ledger
             base = cached.base
@@ -68,7 +75,7 @@ final class LedgerStore {
     /// Load from the server. Local edits not yet saved are replayed on top
     /// of what the server sends, then saved.
     func refresh() async {
-        guard auth.isSignedIn else { return }
+        guard auth.isSignedIn, !Demo.isOn else { return }
         if !loaded { syncState = .loading }
         if hasUnsavedChanges { await flush() }
         do {
@@ -89,7 +96,7 @@ final class LedgerStore {
 
     /// Send whatever differs from the acknowledged version.
     func flush() async {
-        guard auth.isSignedIn, !saving else { return }
+        guard auth.isSignedIn, !saving, !Demo.isOn else { return }
         guard let patch = LedgerPatch.diff(from: base, to: ledger) else {
             if syncState == .saving { syncState = .saved }
             return
@@ -142,6 +149,7 @@ final class LedgerStore {
     }
 
     private func persist() {
+        guard !Demo.isOn else { return }
         LedgerCache.save(.init(email: auth.email, ledger: ledger, base: base, premium: premium))
     }
 }

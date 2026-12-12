@@ -21,8 +21,8 @@ final class AuthManager {
     }
 
     init() {
-        token = Keychain.read("token")
-        email = UserDefaults.standard.string(forKey: "email")
+        token = Demo.isOn ? "demo" : Keychain.read("token")
+        email = Demo.isOn ? "demo@example.com" : UserDefaults.standard.string(forKey: "email")
         if let s = UserDefaults.standard.string(forKey: "apiBaseURL"), let u = URL(string: s) {
             baseURL = u
         } else {

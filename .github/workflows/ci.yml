@@ -46,3 +46,45 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             | tee build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
+
+  screenshots:
+    name: Simulator screenshots (demo data)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild build -project Playbook.xcodeproj -scheme Playbook -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Capture each tab
+        run: |
+          set -x
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)["devices"]
+          c=[x for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone 16")]
+          print(sorted(c,key=lambda x:x["name"])[-1]["udid"])')
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl status_bar "$DEVICE" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+          APP=build/Build/Products/Debug-iphonesimulator/Playbook.app
+          xcrun simctl install "$DEVICE" "$APP"
+          mkdir -p shots
+          xcrun simctl launch "$DEVICE" ai.revalent.playbook
+          sleep 6
+          xcrun simctl io "$DEVICE" screenshot shots/0-signin.png
+          xcrun simctl terminate "$DEVICE" ai.revalent.playbook
+          for i in 0 1 2 3 4; do
+            xcrun simctl launch "$DEVICE" ai.revalent.playbook -demo -tab $i
+            sleep 6
+            xcrun simctl io "$DEVICE" screenshot shots/tab-$i.png
+            xcrun simctl terminate "$DEVICE" ai.revalent.playbook
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/
