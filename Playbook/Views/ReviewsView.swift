@@ -356,6 +356,7 @@ struct ReviewEditorView: View {
     @State var draft: ReviewDraft
     @State private var data = ChartData()
     @State private var confirmDiscard = false
+    @State private var userPickedSource = false
     private let original: ReviewDraft
 
     init(draft: ReviewDraft) {
@@ -417,7 +418,15 @@ struct ReviewEditorView: View {
                 Button("Discard", role: .destructive) { dismiss() }
             }
             .interactiveDismissDisabled(draft != original)
-            .task(id: neededTickers) { await data.load(neededTickers, client: auth.client) }
+            .onAppear { pickSource(hasBars: true) }
+            .task(id: neededTickers) {
+                await data.load(neededTickers, client: auth.client)
+                // The traded symbol came back empty (a basket name, a typo, an
+                // option code): fall back to a basket named like it, as the web does.
+                if data.error == nil, let sym = ReviewSeries.symbol(chartTrade), data.series[sym] == nil {
+                    pickSource(hasBars: false)
+                }
+            }
             .onChange(of: fullBars.count) { _, _ in reframe() }
             .onChange(of: draft.pad) { _, _ in reframe(force: true) }
         }
@@ -493,11 +502,13 @@ struct ReviewEditorView: View {
                 Spacer()
                 if !ledger.indices.isEmpty {
                     Menu {
-                        Button(ReviewSeries.symbol(chartTrade) ?? "Traded symbol") {
-                            draft.source = .symbol; draft.sourceIxId = nil
+                        if !ReviewLogic.tickerIsBasket(chartTrade?.ticker ?? "", indices: ledger.indices) {
+                            Button("\(ReviewSeries.symbol(chartTrade) ?? "Traded symbol") (traded)") {
+                                choose(.symbol, nil)
+                            }
                         }
                         ForEach(ledger.indices) { ix in
-                            Button(ix.name) { draft.source = .index; draft.sourceIxId = ix.id }
+                            Button(ix.name) { choose(.index, ix.id) }
                         }
                     } label: {
                         Text(sourceLabel).font(Theme.mono(11)).foregroundStyle(Theme.gold)
@@ -525,7 +536,9 @@ struct ReviewEditorView: View {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 160)
             } else {
                 Card {
-                    Text(data.error ?? "No price history for \(sourceLabel) around this trade.")
+                    Text(data.error ?? (ledger.indices.isEmpty || draft.source == .index
+                        ? "No price history for \(sourceLabel) around this trade."
+                        : "No price history for \(sourceLabel). If it's one of your baskets, pick it above and the app will remember."))
                         .foregroundStyle(Theme.muted)
                     Toggle("Describe it in words instead", isOn: $draft.noChart).tint(Theme.gold)
                 }
@@ -610,6 +623,34 @@ struct ReviewEditorView: View {
     }
 
     // MARK: actions
+
+    /// A new review starts on the series the web would pick. Runs again once
+    /// we know the traded symbol has no bars, but never overrides a choice
+    /// the user made in this editor or a review being edited.
+    private func pickSource(hasBars: Bool) {
+        guard draft.editOf == nil, !userPickedSource, draft.source == .symbol, let t = chartTrade else { return }
+        let src = ReviewLogic.defaultSource(ticker: t.ticker, indices: ledger.indices,
+                                            remembered: ledger.chartSettings.sourceMap, hasBars: hasBars)
+        guard src.source == .index else { return }
+        draft.source = .index
+        draft.sourceIxId = src.ixId
+        reframe(force: true)
+    }
+
+    /// Switch the chart's series, remember it for this ticker, and reframe.
+    private func choose(_ source: ReviewSource, _ ixId: String?) {
+        userPickedSource = true
+        draft.source = source
+        draft.sourceIxId = ixId
+        if let t = chartTrade {
+            store.update { l in
+                var s = l.chartSettings
+                s.sourceMap = ReviewLogic.rememberSource(s.sourceMap, ticker: t.ticker, ixId: source == .index ? ixId : nil)
+                l.chartSettings = s
+            }
+        }
+        reframe(force: true)
+    }
 
     /// Frame the window around the selected trades once bars arrive (or the
     /// padding / trades change). An edit keeps its frozen window until asked.

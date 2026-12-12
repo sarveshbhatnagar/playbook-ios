@@ -258,3 +258,52 @@ final class LockScreenTests: XCTestCase {
         XCTAssertEqual(s.byTimeExit.map(\.ticker), ["AMD", "NVDA", "META"])
     }
 }
+
+final class ReviewSourceTests: XCTestCase {
+    private let ix = [
+        IndexDef(id: "a", name: "MGTN", members: []),
+        IndexDef(id: "b", name: "Semis basket", members: []),
+        IndexDef(id: "c", name: "Mag 7", members: []),
+    ]
+
+    func testBasketNameWinsEvenWithBars() {
+        let s = ReviewLogic.defaultSource(ticker: " mgtn ", indices: ix, remembered: [:], hasBars: true)
+        XCTAssertEqual(s.source, .index); XCTAssertEqual(s.ixId, "a")
+        XCTAssertTrue(ReviewLogic.tickerIsBasket("mgtn", indices: ix))
+    }
+
+    func testRealTickerIsNotHijacked() {
+        let s = ReviewLogic.defaultSource(ticker: "SEMIS", indices: ix, remembered: [:], hasBars: true)
+        XCTAssertEqual(s.source, .symbol)
+    }
+
+    func testGuessesOnlyWithoutBars() {
+        XCTAssertEqual(ReviewLogic.defaultSource(ticker: "MAG-7", indices: ix, remembered: [:], hasBars: false).ixId, "c")
+        XCTAssertEqual(ReviewLogic.defaultSource(ticker: "SEMIS", indices: ix, remembered: [:], hasBars: false).ixId, "b")
+        XCTAssertEqual(ReviewLogic.defaultSource(ticker: "XYZ", indices: ix, remembered: [:], hasBars: false).source, .symbol)
+    }
+
+    func testRememberedChoice() {
+        let m = ReviewLogic.rememberSource([:], ticker: "xyz", ixId: "b")
+        XCTAssertEqual(m, ["XYZ": "b"])
+        XCTAssertEqual(ReviewLogic.defaultSource(ticker: "XYZ", indices: ix, remembered: m, hasBars: true).ixId, "b")
+        XCTAssertEqual(ReviewLogic.rememberSource(m, ticker: "XYZ", ixId: nil), [:])
+        // A remembered basket that was deleted is ignored.
+        XCTAssertEqual(ReviewLogic.defaultSource(ticker: "XYZ", indices: ix, remembered: ["XYZ": "gone"], hasBars: true).source, .symbol)
+    }
+
+    func testChartSettingsKeepSourceMapAndUnknownKeys() {
+        let json: JSONValue = .object([
+            "sourceMap": .object(["XYZ": .string("b")]),
+            "webOnly": .string("keep me"),
+            "range": .string("1Y"),
+        ])
+        var s = ChartSettings(json: json)
+        XCTAssertEqual(s.sourceMap, ["XYZ": "b"])
+        s.range = "3M"
+        let out = s.asJSON.objectValue!
+        XCTAssertEqual(out["webOnly"]?.stringValue, "keep me")
+        XCTAssertEqual(out["sourceMap"]?.objectValue?["XYZ"]?.stringValue, "b")
+        XCTAssertEqual(out["range"]?.stringValue, "3M")
+    }
+}
