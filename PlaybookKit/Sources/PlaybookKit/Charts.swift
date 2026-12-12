@@ -101,6 +101,10 @@ public struct ChartSettings: Equatable, Sendable {
     public var volBright = true
     public var inds: [String: IndicatorSetting]
     public var anchors: [String: [String]] = [:]
+    /// Trade ticker -> index id: which basket a review charts that ticker against.
+    public var sourceMap: [String: String] = [:]
+    /// Keys this app doesn't model, kept so saving never drops the web's settings.
+    var extra: [String: JSONValue] = [:]
 
     public init() {
         var inds: [String: IndicatorSetting] = [:]
@@ -120,6 +124,10 @@ public struct ChartSettings: Equatable, Sendable {
     public init(json: JSONValue?) {
         self.init()
         guard let r = json?.objectValue else { return }
+        extra = r
+        if let raw = r["sourceMap"]?.objectValue {
+            for (k, v) in raw { if let id = v.stringValue, !id.isEmpty { sourceMap[k] = id } }
+        }
         if let raw = r["inds"]?.objectValue {
             for k in Self.indicatorKeys {
                 guard let rec = raw[k]?.objectValue else { continue }
@@ -146,13 +154,15 @@ public struct ChartSettings: Equatable, Sendable {
     }
 
     public var asJSON: JSONValue {
-        var o: [String: JSONValue] = [
-            "chartId": chartId.map(JSONValue.string) ?? .null,
-            "range": .string(range),
-            "tf": .string(tf.rawValue),
-            "volWidth": .bool(volWidth),
-            "volBright": .bool(volBright),
-        ]
+        var o = extra
+        o["chartId"] = chartId.map(JSONValue.string) ?? .null
+        o["range"] = .string(range)
+        o["tf"] = .string(tf.rawValue)
+        o["volWidth"] = .bool(volWidth)
+        o["volBright"] = .bool(volBright)
+        if sourceMap.isEmpty { o.removeValue(forKey: "sourceMap") } else {
+            o["sourceMap"] = .object(sourceMap.mapValues(JSONValue.string))
+        }
         o["inds"] = .object(inds.mapValues { .object(["on": .bool($0.on), "p": .number(Double($0.p))]) })
         o["anchors"] = .object(anchors.mapValues { .array($0.map(JSONValue.string)) })
         return .object(o)

@@ -62,6 +62,47 @@ public struct RuleGroup: Equatable, Sendable {
 }
 
 public enum ReviewLogic {
+    /// The ticker as the user typed it, for matching against basket names.
+    static func key(_ ticker: String) -> String { ticker.trimmingCharacters(in: .whitespaces).uppercased() }
+
+    /// True when the trade's ticker is the name of one of the baskets: then the
+    /// "traded symbol" choice has no bars behind it and is not offered.
+    public static func tickerIsBasket(_ ticker: String, indices: [IndexDef]) -> Bool {
+        let t = key(ticker)
+        return !t.isEmpty && indices.contains { key($0.name) == t }
+    }
+
+    /// defaultSource: which series a new review starts on. A remembered choice
+    /// wins, then a basket named exactly like the ticker. Only when the ticker
+    /// has no bars of its own (hasBars false) does it guess by a normalized or
+    /// unambiguous partial name match.
+    public static func defaultSource(ticker: String, indices: [IndexDef], remembered: [String: String], hasBars: Bool) -> (source: ReviewSource, ixId: String?) {
+        let t = key(ticker)
+        guard !t.isEmpty else { return (.symbol, nil) }
+        if let id = remembered[t], indices.contains(where: { $0.id == id }) { return (.index, id) }
+        if let ix = indices.first(where: { key($0.name) == t }) { return (.index, ix.id) }
+        if hasBars { return (.symbol, nil) }
+        func norm(_ x: String) -> String { x.uppercased().filter { $0.isLetter || $0.isNumber } }
+        let nt = norm(t)
+        let normed = indices.filter { norm($0.name) == nt }
+        if normed.count == 1 { return (.index, normed[0].id) }
+        let contains = indices.filter {
+            let ni = norm($0.name)
+            return !ni.isEmpty && !nt.isEmpty && ni != nt && (ni.contains(nt) || nt.contains(ni))
+        }
+        if contains.count == 1 { return (.index, contains[0].id) }
+        return (.symbol, nil)
+    }
+
+    /// rememberSource: record (or clear) the basket a ticker charts against.
+    public static func rememberSource(_ map: [String: String], ticker: String, ixId: String?) -> [String: String] {
+        let t = key(ticker)
+        var next = map
+        guard !t.isEmpty else { return next }
+        next[t] = ixId
+        return next
+    }
+
     public static let padOptions: [(pad: Int, label: String)] = [(3, "Tight"), (6, "Trade window"), (12, "Wide")]
     public static let remindOptions = ["1W", "2W", "1M"]
 
