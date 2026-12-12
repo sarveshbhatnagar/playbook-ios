@@ -46,6 +46,14 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             | tee build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
+      - name: Check the widget is embedded
+        run: |
+          APPEX=build/Build/Products/Debug-iphonesimulator/Playbook.app/PlugIns/PlaybookWidget.appex
+          test -d "$APPEX"
+          /usr/libexec/PlistBuddy -c "Print :NSExtension:NSExtensionPointIdentifier" "$APPEX/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :AppGroup" "$APPEX/Info.plist" | grep -x "group.ai.revalent.playbook"
+          /usr/libexec/PlistBuddy -c "Print :AppGroup" build/Build/Products/Debug-iphonesimulator/Playbook.app/Info.plist | grep -x "group.ai.revalent.playbook"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APPEX/Info.plist" | grep -x "ai.revalent.playbook.widget"
 
   screenshots:
     name: Simulator screenshots (demo data)

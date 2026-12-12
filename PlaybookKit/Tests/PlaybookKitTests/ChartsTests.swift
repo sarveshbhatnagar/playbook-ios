@@ -170,3 +170,27 @@ final class KeyPointTests: XCTestCase {
         XCTAssertEqual(p[2].head, "Stops")
     }
 }
+
+final class WidgetSnapshotTests: XCTestCase {
+    func testSnapshotFromLedger() throws {
+        var l = Ledger()
+        l.trades = [
+            Trade(raw: ["id": "a", "ticker": "NVDA", "status": "open", "entry": "2026-03-02", "stop": "128"]),
+            Trade(raw: ["id": "b", "ticker": "MSFT", "status": "closed", "entry": "2026-02-02", "exit": "2026-02-10"]),
+        ]
+        l.raw["reviews"] = ["2026-03-05": ["valid": "yes", "meddle": "held", "grade": "A"]]
+        l.coachDaily = (date: "2026-03-05", text: "Hold.")
+        let now = Dates.date("2026-03-05")!.addingTimeInterval(12 * 3600)
+        let s = WidgetSnapshot(ledger: l, now: now)
+        XCTAssertTrue(s.loggedToday)
+        XCTAssertEqual(s.open.map(\.ticker), ["NVDA"])
+        XCTAssertEqual(s.open.first?.days, 3)
+        XCTAssertEqual(s.toReview, 1)
+        XCTAssertEqual(s.morningRead, "Hold.")
+        let next = s.asOf(now.addingTimeInterval(86400))
+        XCTAssertFalse(next.loggedToday)
+        XCTAssertNil(next.morningRead)
+        let round = try JSONDecoder().decode(WidgetSnapshot.self, from: JSONEncoder().encode(s))
+        XCTAssertEqual(round, s)
+    }
+}

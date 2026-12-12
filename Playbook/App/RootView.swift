@@ -26,7 +26,11 @@ struct RootView: View {
             } else {
                 store.reset()
                 coach.reset()
+                WidgetSync.clear()
             }
+        }
+        .onChange(of: store.ledger) { _, ledger in
+            if store.loaded, auth.isSignedIn { WidgetSync.update(ledger) }
         }
         .onChange(of: store.ledger.reviews[Dates.iso()]?.isLogged) { _, _ in
             // Logging today cancels today's reminder.
@@ -40,7 +44,9 @@ struct RootView: View {
                 await store.refresh()
                 await Reminders.reschedule(ledger: store.ledger)
             }
-            case .background: Task { await store.flush() }
+            case .background:
+                if store.loaded, auth.isSignedIn { WidgetSync.update(store.ledger) }
+                Task { await store.flush() }
             default: break
             }
         }
