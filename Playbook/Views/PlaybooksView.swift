@@ -99,7 +99,7 @@ struct PlaybookDetailView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Edit") { editing = true } }
+                ToolbarItem(placement: .primaryAction) { Button("Edit") { editing = true } }
             }
             .sheet(isPresented: $editing) { PlaybookEditorView(playbookID: pb.id) }
             .confirmationDialog("Delete \(pb.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
