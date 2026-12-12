@@ -15,7 +15,7 @@ struct RootView: View {
                 SignInView()
             } else if !store.loaded {
                 LoadingView()
-            } else if Demo.isOn, UserDefaults.standard.string(forKey: "widget") == "large" {
+            } else if Demo.isOn, ["large", "lock"].contains(UserDefaults.standard.string(forKey: "widget") ?? "") {
                 WidgetPreviewScreen()
             } else {
                 MainTabView()

@@ -230,3 +230,31 @@ final class WidgetLogTests: XCTestCase {
         XCTAssertEqual(t, s)
     }
 }
+
+final class LockScreenTests: XCTestCase {
+    func testOneQuestionAtATime() {
+        var s = WidgetSnapshot.placeholder
+        s.today = .init()
+        XCTAssertEqual(s.nextQuestion?.field, .valid)
+        XCTAssertEqual(s.logProgress, 0)
+        s.apply(WidgetLogEntry(date: s.date, field: .valid, value: "yes"))
+        XCTAssertEqual(s.nextQuestion?.field, .meddle)
+        s.apply(WidgetLogEntry(date: s.date, field: .meddle, value: "held"))
+        XCTAssertEqual(s.nextQuestion?.options.map(\.value), ["A", "B", "C", "D", "F"])
+        XCTAssertEqual(s.logProgress, 2.0 / 3, accuracy: 1e-9)
+        s.apply(WidgetLogEntry(date: s.date, field: .grade, value: "B"))
+        XCTAssertNil(s.nextQuestion)
+        XCTAssertTrue(s.loggedToday)
+
+        // No open positions: validity isn't asked.
+        var e = WidgetSnapshot(date: s.date, streak: 0, loggedToday: false, open: [], toReview: 0, morningRead: nil)
+        XCTAssertEqual(e.nextQuestion?.field, .meddle)
+        e.apply(WidgetLogEntry(date: e.date, field: .meddle, value: "held"))
+        XCTAssertEqual(e.logProgress, 0.5)
+    }
+
+    func testPositionsByTimeExit() {
+        let s = WidgetSnapshot.placeholder // NVDA exit 3d, AMD exit 0d, META none
+        XCTAssertEqual(s.byTimeExit.map(\.ticker), ["AMD", "NVDA", "META"])
+    }
+}

@@ -54,7 +54,7 @@ struct PlaybookWidgetView: View {
         Group {
             if let s = entry.snapshot {
                 switch family {
-                case .accessoryCircular: circular(s)
+                case .accessoryCircular: StreakRingView(s: s)
                 case .accessoryRectangular: rectangular(s)
                 case .accessoryInline: Text("\(s.streak)d streak · \(s.loggedToday ? "logged" : "log today")")
                 case .systemSmall: small(s)
@@ -143,16 +143,6 @@ struct PlaybookWidgetView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    private func circular(_ s: WidgetSnapshot) -> some View {
-        ZStack {
-            AccessoryWidgetBackground()
-            VStack(spacing: 0) {
-                Text("\(s.streak)").font(.title3.weight(.semibold))
-                Image(systemName: s.loggedToday ? "checkmark" : "pencil").font(.caption2)
-            }
-        }
-    }
-
     private func rectangular(_ s: WidgetSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("\(s.streak)-day streak").font(.headline)
@@ -174,9 +164,44 @@ struct PlaybookWidget: Widget {
     }
 }
 
+/// Lock Screen: answer today's log one question at a time.
+struct LogDayLockWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "LogDayLockWidget", provider: Provider()) { entry in
+            Group {
+                if let s = entry.snapshot { LogDayLockView(s: s) } else { Text("Open Playbook to sign in.").font(.caption) }
+            }
+            .containerBackground(for: .widget) { Color.clear }
+        }
+        .configurationDisplayName("Log the day")
+        .description("Answer today's log from the Lock Screen, one tap per question.")
+        .supportedFamilies([.accessoryRectangular])
+    }
+}
+
+/// Lock Screen: open positions, nearest time exit first.
+struct PositionsLockWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "PositionsLockWidget", provider: Provider()) { entry in
+            Group {
+                if let s = entry.snapshot { PositionsLockView(s: s) } else { Text("Open Playbook to sign in.").font(.caption) }
+            }
+            .containerBackground(for: .widget) { Color.clear }
+            .widgetURL(URL(string: "revalentplaybook://trade"))
+        }
+        .configurationDisplayName("Open positions")
+        .description("Your open positions, the nearest time exit first.")
+        .supportedFamilies([.accessoryRectangular])
+    }
+}
+
 @main
 struct PlaybookWidgets: WidgetBundle {
-    var body: some Widget { PlaybookWidget() }
+    var body: some Widget {
+        PlaybookWidget()
+        LogDayLockWidget()
+        PositionsLockWidget()
+    }
 }
 
 #Preview(as: .systemLarge) {
