@@ -57,12 +57,12 @@ struct TradeDetailView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(t.ticker).font(Theme.mono(28, weight: .semibold))
-                Tag(text: t.status.rawValue, color: t.status == .open ? Theme.gold : t.status == .closed ? Theme.muted : Theme.olive)
-                if t.robinhoodKey != nil { Tag(text: "Robinhood", color: Theme.olive) }
+                Pill(text: t.status.rawValue, color: t.status == .open ? Theme.gold : t.status == .closed ? Theme.muted : Theme.olive)
+                if t.robinhoodKey != nil { Pill(text: "Robinhood", color: Theme.olive) }
             }
             if let pb {
                 HStack(spacing: 8) {
-                    Tag(text: pb.type.label, color: pb.type.color)
+                    Pill(text: pb.type.label, color: pb.type.color)
                     Text(pb.name).font(Theme.serif(17)).foregroundStyle(Theme.muted)
                 }
             }
@@ -148,7 +148,7 @@ struct TradeDetailView: View {
                     }
                     if !e.note.isEmpty { Text(e.note).font(.subheadline).foregroundStyle(Theme.text2) }
                     Spacer()
-                    if e.isAuto { Tag(text: "RH", color: Theme.olive) }
+                    if e.isAuto { Pill(text: "RH", color: Theme.olive) }
                 }
             }
             if t.status == .open {

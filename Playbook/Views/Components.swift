@@ -77,7 +77,7 @@ extension ChoiceRow {
 }
 
 /// A small coloured tag.
-struct Tag: View {
+struct Pill: View {
     let text: String
     let color: Color
     var body: some View {

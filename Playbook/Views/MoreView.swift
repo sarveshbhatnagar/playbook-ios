@@ -95,7 +95,7 @@ struct LearningsView: View {
             ForEach(all.filter { filter.isEmpty || $0.tag == filter }) { l in
                 Card {
                     HStack {
-                        Tag(text: l.tag, color: Theme.olive)
+                        Pill(text: l.tag, color: Theme.olive)
                         Text(Dates.short(l.date)).font(Theme.mono(11)).foregroundStyle(Theme.dim)
                         Spacer()
                         Button {

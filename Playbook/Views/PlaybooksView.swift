@@ -49,9 +49,9 @@ struct PlaybookRow: View {
         let open = ledger.openTrades.filter { $0.pbId == playbook.id }.count
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Tag(text: playbook.type.label, color: playbook.type.color)
-                if !playbook.quality.isEmpty { Tag(text: "Quality \(playbook.quality)", color: Theme.grade(playbook.quality)) }
-                if !playbook.riskRating.isEmpty { Tag(text: "\(playbook.riskRating) risk", color: Theme.risk(playbook.riskRating)) }
+                Pill(text: playbook.type.label, color: playbook.type.color)
+                if !playbook.quality.isEmpty { Pill(text: "Quality \(playbook.quality)", color: Theme.grade(playbook.quality)) }
+                if !playbook.riskRating.isEmpty { Pill(text: "\(playbook.riskRating) risk", color: Theme.risk(playbook.riskRating)) }
                 Spacer()
             }
             Text(playbook.name).font(Theme.serif(21, weight: .medium)).foregroundStyle(Theme.text)
@@ -75,9 +75,9 @@ struct PlaybookDetailView: View {
         if let pb = store.ledger.playbook(id: playbookID) {
             Screen(title: pb.name) {
                 HStack(spacing: 8) {
-                    Tag(text: pb.type.label, color: pb.type.color)
-                    if !pb.quality.isEmpty { Tag(text: "Quality \(pb.quality)", color: Theme.grade(pb.quality)) }
-                    if !pb.riskRating.isEmpty { Tag(text: "\(pb.riskRating) risk", color: Theme.risk(pb.riskRating)) }
+                    Pill(text: pb.type.label, color: pb.type.color)
+                    if !pb.quality.isEmpty { Pill(text: "Quality \(pb.quality)", color: Theme.grade(pb.quality)) }
+                    if !pb.riskRating.isEmpty { Pill(text: "\(pb.riskRating) risk", color: Theme.risk(pb.riskRating)) }
                 }
                 ForEach(sections(pb), id: \.0) { title, fields in
                     Card {

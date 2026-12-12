@@ -63,7 +63,7 @@ struct TradeRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text(trade.ticker.isEmpty ? "—" : trade.ticker).tickerStyle()
-                    if trade.robinhoodKey != nil { Tag(text: "RH", color: Theme.olive) }
+                    if trade.robinhoodKey != nil { Pill(text: "RH", color: Theme.olive) }
                 }
                 Text(playbook?.name ?? "No playbook")
                     .font(Theme.serif(15)).foregroundStyle(Theme.muted).lineLimit(1)
