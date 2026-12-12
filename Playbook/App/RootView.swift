@@ -1,3 +1,4 @@
+import PlaybookKit
 import AuthenticationServices
 import SwiftUI
 
@@ -27,11 +28,18 @@ struct RootView: View {
                 coach.reset()
             }
         }
+        .onChange(of: store.ledger.reviews[Dates.iso()]?.isLogged) { _, _ in
+            // Logging today cancels today's reminder.
+            Task { await Reminders.reschedule(ledger: store.ledger) }
+        }
         .onChange(of: scenePhase) { _, phase in
             // Pick up edits made on the web while the app was in the background,
             // and save anything pending before iOS suspends the app.
             switch phase {
-            case .active: Task { await store.refresh() }
+            case .active: Task {
+                await store.refresh()
+                await Reminders.reschedule(ledger: store.ledger)
+            }
             case .background: Task { await store.flush() }
             default: break
             }

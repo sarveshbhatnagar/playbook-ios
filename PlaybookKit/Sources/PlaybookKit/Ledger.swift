@@ -49,6 +49,17 @@ public struct Ledger: Equatable, Sendable {
         }
     }
 
+    /// The coach's distilled rules from Learnings: `{ ts, text }`.
+    public var learnInsights: (ts: Double, text: String)? {
+        get {
+            guard let o = raw["learnInsights"]?.objectValue, let t = o["text"]?.stringValue, !t.isEmpty else { return nil }
+            return (o["ts"]?.doubleValue ?? 0, t)
+        }
+        set {
+            raw["learnInsights"] = newValue.map { .object(["ts": .number($0.ts), "text": .string($0.text)]) } ?? .null
+        }
+    }
+
     public var rhIgnored: [String] {
         get { (raw["rhIgnored"]?.arrayValue ?? []).compactMap(\.stringValue) }
         set { raw["rhIgnored"] = .array(newValue.map(JSONValue.string)) }
