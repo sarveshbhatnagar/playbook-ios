@@ -91,6 +91,40 @@ final class CoachModel {
         }
     }
 
+    private(set) var distilling = false
+    var distillError: String?
+
+    /// Learnings → the 3-5 rules that matter most, cached in `learnInsights`.
+    /// Uses an ordinary coach question, so it counts against the free cap, as on the web.
+    func distillLearnings(store: LedgerStore) async {
+        guard !distilling else { return }
+        distillError = nil
+        if Demo.isOn {
+            store.update { $0.learnInsights = (Date().timeIntervalSince1970 * 1000, "· Never size up right after a win\n· Respect the time exit\n· Wait for the trigger bar") }
+            return
+        }
+        guard available else {
+            distillError = status?.configured == false ? "The coach isn't configured on the server yet." : "Turn on the coach first."
+            return
+        }
+        distilling = true
+        defer { distilling = false }
+        let prompt = "Distill my saved learnings AND the lessons on my closed trades into the 3-5 rules that matter most. Merge duplicates, surface patterns I keep repeating, and flag any learning my trade data contradicts. Format: one line per rule, starting with \"· \", max 12 words each. Nothing else."
+        do {
+            let res = try await auth.client.askCoach([ChatMessage(role: .user, content: prompt)])
+            if res.ok, let a = res.answer {
+                store.update { $0.learnInsights = (Date().timeIntervalSince1970 * 1000, a) }
+                if let st = status, let rem = res.remaining {
+                    status = CoachStatus(configured: st.configured, optedIn: st.optedIn, premium: st.premium, limit: st.limit, remaining: rem)
+                }
+            } else {
+                distillError = res.errorMessage
+            }
+        } catch {
+            distillError = "The coach couldn't respond. Try again."
+        }
+    }
+
     func reset() {
         status = nil
         messages = []

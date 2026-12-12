@@ -32,6 +32,9 @@ struct MoreView: View {
                     }
                 }
                 Section {
+                    NavigationLink { ReminderSettingsView() } label: {
+                        Label("Daily reminder", systemImage: "bell")
+                    }
                     NavigationLink { RobinhoodView() } label: {
                         Label("Robinhood", systemImage: "link")
                     }
@@ -77,6 +80,7 @@ struct MoreView: View {
 
 struct LearningsView: View {
     @Environment(LedgerStore.self) private var store
+    @Environment(CoachModel.self) private var coach
     @State private var text = ""
     @State private var tag = Learning.presetTags[0]
     @State private var filter = ""
@@ -84,6 +88,7 @@ struct LearningsView: View {
     var body: some View {
         Screen(title: "Learnings") {
             let all = store.ledger.learnings.sorted { ($0.pinned ? 1 : 0, $0.ts) > ($1.pinned ? 1 : 0, $1.ts) }
+            insightsCard
             Card {
                 SectionLabel("New learning")
                 TextField("A rule you want to remember", text: $text, axis: .vertical)
@@ -136,6 +141,32 @@ struct LearningsView: View {
                         store.update { $0.learnings = $0.learnings.filter { $0.id != l.id } }
                     }
                 }
+            }
+        }
+    }
+
+    private var insightsCard: some View {
+        Card {
+            HStack {
+                SectionLabel("The rules that matter")
+                Spacer()
+                if coach.distilling { ProgressView().controlSize(.small) }
+            }
+            if let ins = store.ledger.learnInsights {
+                Text(ins.text).font(Theme.serif(16)).foregroundStyle(Theme.text2)
+            } else {
+                Text("The coach reads your learnings and trade lessons and boils them down to 3-5 rules.")
+                    .font(.subheadline).foregroundStyle(Theme.muted)
+            }
+            if let e = coach.distillError { Text(e).font(.caption).foregroundStyle(Theme.orange) }
+            Button(store.ledger.learnInsights == nil ? "Distill my learnings" : "Refresh") {
+                Task { await coach.distillLearnings(store: store) }
+            }
+            .font(Theme.mono(13, weight: .semibold))
+            .tint(Theme.gold)
+            .disabled(coach.distilling)
+            if coach.status?.premium == false, let rem = coach.status?.remaining {
+                Text("Uses one of today's coach questions · \(rem) left").font(.caption2).foregroundStyle(Theme.dim)
             }
         }
     }
