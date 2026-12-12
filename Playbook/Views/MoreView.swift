@@ -184,9 +184,11 @@ struct LearningsView: View {
 
 struct JournalView: View {
     @Environment(LedgerStore.self) private var store
+    @Environment(CoachModel.self) private var coach
 
     var body: some View {
         Screen(title: "Journal") {
+            weekRead
             let byDate = Dictionary(grouping: store.ledger.notes, by: \.date)
             if byDate.isEmpty {
                 Text("Notes you add on the Today tab show up here.").foregroundStyle(Theme.muted)
@@ -215,6 +217,36 @@ struct JournalView: View {
 }
 
 /// Point the app at another server, e.g. a local dev build of revalent.
+extension JournalView {
+    @ViewBuilder
+    var weekRead: some View {
+        let recent = KeyPoints.notesInWindow(store.ledger.notes)
+        if coach.available, !recent.isEmpty {
+            Card {
+                HStack {
+                    SectionLabel("Coach · \(recent.count) note\(recent.count == 1 ? "" : "s") · last 7 days")
+                    Spacer()
+                    if coach.notesPending { ProgressView().controlSize(.small) }
+                }
+                let points = KeyPoints.parse(store.ledger.coachNotes?.text ?? "")
+                if points.isEmpty, !coach.notesPending {
+                    Text(coach.notesFailed ? "The coach couldn't read your notes." : "Not read yet.")
+                        .font(.subheadline).foregroundStyle(Theme.muted)
+                }
+                ForEach(Array(points.enumerated()), id: \.offset) { _, p in
+                    VStack(alignment: .leading, spacing: 2) {
+                        if !p.head.isEmpty { Text(p.head).font(Theme.mono(12, weight: .semibold)).foregroundStyle(Theme.gold) }
+                        Text(p.body).foregroundStyle(Theme.text2)
+                    }
+                }
+                Button(coach.notesFailed ? "Retry" : "Refresh") { Task { await coach.refreshNotesRead(store: store, force: true) } }
+                    .font(Theme.mono(12)).tint(Theme.gold).disabled(coach.notesPending)
+            }
+            .task { await coach.refreshNotesRead(store: store) }
+        }
+    }
+}
+
 struct ServerSettingsView: View {
     @Environment(AuthManager.self) private var auth
     @Environment(LedgerStore.self) private var store

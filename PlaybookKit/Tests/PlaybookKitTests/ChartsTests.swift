@@ -160,3 +160,13 @@ final class ReviewTests: XCTestCase {
         XCTAssertTrue(l.unreviewedClosed.isEmpty)
     }
 }
+
+final class KeyPointTests: XCTestCase {
+    func testParseIsForgiving() {
+        let p = KeyPoints.parse("1. **Chasing opens** — you wrote it three times\n- no separator here\n\n• Stops - moved twice\nfourth\nfifth")
+        XCTAssertEqual(p.count, 4)
+        XCTAssertEqual(p[0], KeyPoint(head: "Chasing opens", body: "you wrote it three times"))
+        XCTAssertEqual(p[1], KeyPoint(head: "", body: "no separator here"))
+        XCTAssertEqual(p[2].head, "Stops")
+    }
+}

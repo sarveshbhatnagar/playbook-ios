@@ -91,6 +91,27 @@ final class CoachModel {
         }
     }
 
+    private(set) var notesPending = false
+    private(set) var notesFailed = false
+
+    /// The week's notes read, regenerated only when the notes change.
+    /// Proactive, so it doesn't count against the free cap.
+    func refreshNotesRead(store: LedgerStore, force: Bool = false) async {
+        guard available, !notesPending, !Demo.isOn else { return }
+        let notes = KeyPoints.notesInWindow(store.ledger.notes)
+        guard !notes.isEmpty else { return }
+        let sig = KeyPoints.signature(notes)
+        if !force, store.ledger.coachNotes?.sig == sig { return }
+        notesPending = true
+        notesFailed = false
+        defer { notesPending = false }
+        if let res = try? await auth.client.askCoachProactive(KeyPoints.prompt(KeyPoints.formatForPrompt(notes))), res.ok, let a = res.answer {
+            store.update { $0.coachNotes = (Dates.iso(), sig, a) }
+        } else {
+            notesFailed = true
+        }
+    }
+
     private(set) var distilling = false
     var distillError: String?
 
