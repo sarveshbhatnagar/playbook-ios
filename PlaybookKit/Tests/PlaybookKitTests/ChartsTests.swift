@@ -194,3 +194,39 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(round, s)
     }
 }
+
+final class WidgetLogTests: XCTestCase {
+    func testLogDayAndOptimisticApply() {
+        var l = Ledger()
+        l.trades = [Trade(raw: ["id": "a", "ticker": "NVDA", "status": "open", "entry": "2026-03-02", "timeExit": "2026-03-09", "logs": [["date": "2026-03-03", "mark": "+120"], ["date": "2026-03-04", "mark": "-20"]]])]
+        let now = Dates.date("2026-03-05")!.addingTimeInterval(12 * 3600)
+        var s = WidgetSnapshot(ledger: l, now: now)
+        XCTAssertEqual(s.open.first?.timeExitDays, 4)
+        XCTAssertEqual(s.open.first?.mark, 100)
+        XCTAssertEqual(s.week?.count, 7)
+        XCTAssertTrue(s.asksValid)
+
+        let streak = s.streak
+        for e in [WidgetLogEntry(date: "2026-03-05", field: .valid, value: "yes"),
+                  WidgetLogEntry(date: "2026-03-05", field: .meddle, value: "held")] {
+            s.apply(e); l.logDay(e)
+        }
+        XCTAssertFalse(s.loggedToday)
+        let g = WidgetLogEntry(date: "2026-03-05", field: .grade, value: "A")
+        s.apply(g); l.logDay(g)
+        XCTAssertTrue(s.loggedToday)
+        XCTAssertEqual(s.streak, streak + 1)
+        XCTAssertEqual(s.week?.last, "A")
+        XCTAssertTrue(l.reviews["2026-03-05"]!.isLogged)
+        XCTAssertEqual(WidgetSnapshot(ledger: l, now: now).loggedToday, true)
+
+        // No open positions: "valid" is implied.
+        var empty = Ledger()
+        empty.logDay(WidgetLogEntry(date: "2026-03-05", field: .grade, value: "B"))
+        XCTAssertEqual(empty.reviews["2026-03-05"]?.valid, "yes")
+        // A tap for another day doesn't touch today's snapshot.
+        var t = s
+        t.apply(WidgetLogEntry(date: "2026-03-04", field: .grade, value: "F"))
+        XCTAssertEqual(t, s)
+    }
+}

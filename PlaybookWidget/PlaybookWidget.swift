@@ -58,6 +58,7 @@ struct PlaybookWidgetView: View {
                 case .accessoryRectangular: rectangular(s)
                 case .accessoryInline: Text("\(s.streak)d streak · \(s.loggedToday ? "logged" : "log today")")
                 case .systemSmall: small(s)
+                case .systemLarge: LargeWidgetView(s: s)
                 default: medium(s)
                 }
             } else {
@@ -168,8 +169,8 @@ struct PlaybookWidget: Widget {
             PlaybookWidgetView(entry: entry)
         }
         .configurationDisplayName("Playbook")
-        .description("Your streak, today's log and open positions.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .description("Your streak, today's log and open positions. The large size logs the day in a tap.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
 
@@ -178,7 +179,7 @@ struct PlaybookWidgets: WidgetBundle {
     var body: some Widget { PlaybookWidget() }
 }
 
-#Preview(as: .systemMedium) {
+#Preview(as: .systemLarge) {
     PlaybookWidget()
 } timeline: {
     SnapshotEntry(date: .now, snapshot: .placeholder)
