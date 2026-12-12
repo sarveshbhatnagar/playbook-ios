@@ -112,4 +112,11 @@ final class LedgerTests: XCTestCase {
         let wednesday = Dates.date("2026-12-16")!.addingTimeInterval(12 * 3600)
         XCTAssertEqual(Grades.streak(reviews: reviews, today: wednesday), 0)
     }
+
+    func testAuthorizeURLAsksForAccountPicker() {
+        let url = APIClient(token: nil).authorizeURL(challenge: "c", state: "s")
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!
+        XCTAssertEqual(items.first { $0.name == "prompt" }?.value, "select_account")
+        XCTAssertEqual(url.path, "/api/mobile/auth/start")
+    }
 }

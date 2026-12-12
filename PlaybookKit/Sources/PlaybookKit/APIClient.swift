@@ -77,6 +77,9 @@ public struct APIClient: Sendable {
             URLQueryItem(name: "code_challenge_method", value: "S256"),
             URLQueryItem(name: "state", value: state),
             URLQueryItem(name: "redirect_uri", value: APIClient.redirectURI),
+            // Always let the user pick the account, even when the browser is
+            // already signed in to revalent.ai or Google.
+            URLQueryItem(name: "prompt", value: "select_account"),
         ]
         return c.url!
     }
