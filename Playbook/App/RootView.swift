@@ -4,6 +4,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(AuthManager.self) private var auth
     @Environment(LedgerStore.self) private var store
+    @Environment(CoachModel.self) private var coach
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -18,7 +19,13 @@ struct RootView: View {
         }
         .background(Theme.bg.ignoresSafeArea())
         .task(id: auth.token) {
-            if auth.isSignedIn { await store.refresh() } else { store.reset() }
+            if auth.isSignedIn {
+                await store.refresh()
+                await coach.loadStatus()
+            } else {
+                store.reset()
+                coach.reset()
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             // Pick up edits made on the web while the app was in the background,

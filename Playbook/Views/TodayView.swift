@@ -7,6 +7,7 @@ struct TradeRoute: Hashable {
 
 struct TodayView: View {
     @Environment(LedgerStore.self) private var store
+    @Environment(CoachModel.self) private var coach
     @State private var editingDate: String?
     @State private var noteText = ""
 
@@ -24,6 +25,7 @@ struct TodayView: View {
                 let today = Dates.iso()
                 let ledger = store.ledger
                 header(ledger: ledger)
+                morningRead(today: today)
 
                 if let rec = ledger.reviews[today], rec.isLogged, editingDate == nil {
                     doneCard(rec)
@@ -37,6 +39,36 @@ struct TodayView: View {
                 recentReviews(ledger.reviews, today: today)
             }
             .navigationDestination(for: TradeRoute.self) { TradeDetailView(tradeID: $0.id) }
+            .task(id: coach.available) { await coach.refreshDailyRead(store: store) }
+        }
+    }
+
+    /// The coach's morning read, once a day (cached in the ledger).
+    @ViewBuilder
+    private func morningRead(today: String) -> some View {
+        if coach.available {
+            Card {
+                HStack {
+                    SectionLabel("Coach · morning read")
+                    Spacer()
+                    if coach.dailyPending {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button {
+                            Task { await coach.refreshDailyRead(store: store, force: true) }
+                        } label: { Image(systemName: "arrow.clockwise") }
+                            .accessibilityLabel("Refresh the morning read")
+                    }
+                }
+                if let read = store.ledger.coachDaily, read.date == today {
+                    Text(read.text).font(Theme.serif(17)).foregroundStyle(Theme.text2)
+                } else if coach.dailyFailed {
+                    Text("The coach couldn't load today's read. Tap refresh to try again.")
+                        .font(.subheadline).foregroundStyle(Theme.dim)
+                } else {
+                    Text("Reading your ledger…").font(.subheadline).foregroundStyle(Theme.dim)
+                }
+            }
         }
     }
 
@@ -161,6 +193,7 @@ struct DailyReviewForm: View {
     let date: String
     var onDone: () -> Void
     @Environment(LedgerStore.self) private var store
+    @Environment(CoachModel.self) private var coach
     @State private var valid = ""
     @State private var meddle = ""
     @State private var grade = ""
@@ -216,6 +249,15 @@ struct DailyReviewForm: View {
                     )
                 }
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
+                // Same nudge as the web: only for today's own review, and only
+                // when the process signal is bad.
+                if isToday && (meddle == "tinkered" || grade == "D" || grade == "F") {
+                    let w = watching.trimmingCharacters(in: .whitespacesAndNewlines)
+                    coach.pushProactive(
+                        "I just logged today's daily review: positions valid=\(validEff), meddle=\(meddle), process grade=\(grade)\(w.isEmpty ? "" : ", watching: \"\(w)\"")." +
+                            " Call out the pattern this fits in my recent reviews and give me one concrete thing to hold myself to tomorrow."
+                    )
+                }
                 onDone()
             } label: {
                 Text("LOG THE DAY")

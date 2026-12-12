@@ -16,15 +16,17 @@ struct MoreView: View {
                         Label("Journal · \(store.ledger.notes.count)", systemImage: "text.book.closed")
                     }
                 }
-                Section("On the web") {
+                Section {
+                    NavigationLink { RobinhoodView() } label: {
+                        Label("Robinhood", systemImage: "link")
+                    }
                     Link(destination: auth.baseURL.appendingPathComponent("playbooks")) {
-                        Label("Charts, reviews and coach", systemImage: "safari")
+                        Label("Open on the web", systemImage: "safari")
                     }
                 }
                 Section("Account") {
                     LabeledContent("Signed in as", value: auth.email ?? "—")
                     LabeledContent("Plan", value: store.premium ? "Premium" : "Free")
-                    if store.robinhoodConnected { LabeledContent("Robinhood", value: "Connected") }
                     LabeledContent("Sync", value: syncText)
                     Button("Sync now") { Task { await store.refresh() } }
                     Button("Sign out", role: .destructive) {
@@ -146,7 +148,13 @@ struct JournalView: View {
                 Card {
                     SectionLabel(Dates.short(d))
                     ForEach(byDate[d]!.sorted { $0.ts > $1.ts }) { n in
-                        Text(n.text).font(Theme.serif(16)).foregroundStyle(Theme.text2)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(n.text).font(Theme.serif(16)).foregroundStyle(Theme.text2)
+                            ForEach(n.images) { img in
+                                AuthedImage(id: img.id).frame(height: 160)
+                                    .clipShape(RoundedRectangle(cornerRadius: 3))
+                            }
+                        }
                             .contextMenu {
                                 Button("Delete", role: .destructive) {
                                     store.update { $0.notes = $0.notes.filter { $0.id != n.id } }

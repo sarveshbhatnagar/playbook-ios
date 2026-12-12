@@ -37,6 +37,18 @@ public struct Ledger: Equatable, Sendable {
         set { raw["learnings"] = newValue.asJSON }
     }
 
+    /// The coach's cached morning read: `{ date, text }`, one per day.
+    public var coachDaily: (date: String, text: String)? {
+        get {
+            guard let o = raw["coachDaily"]?.objectValue,
+                  let d = o["date"]?.stringValue, let t = o["text"]?.stringValue else { return nil }
+            return (d, t)
+        }
+        set {
+            raw["coachDaily"] = newValue.map { .object(["date": .string($0.date), "text": .string($0.text)]) }
+        }
+    }
+
     public var rhIgnored: [String] {
         get { (raw["rhIgnored"]?.arrayValue ?? []).compactMap(\.stringValue) }
         set { raw["rhIgnored"] = .array(newValue.map(JSONValue.string)) }
