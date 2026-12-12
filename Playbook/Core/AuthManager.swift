@@ -21,7 +21,8 @@ final class AuthManager {
     }
 
     init() {
-        token = Demo.isOn ? "demo" : Keychain.read("token")
+        if !Demo.isOn { SharedKeychain.migrate("token") }
+        token = Demo.isOn ? "demo" : SharedKeychain.read("token")
         email = Demo.isOn ? "demo@example.com" : UserDefaults.standard.string(forKey: "email")
         if let s = UserDefaults.standard.string(forKey: "apiBaseURL"), let u = URL(string: s) {
             baseURL = u
@@ -55,7 +56,7 @@ final class AuthManager {
                 return
             }
             let res = try await client.exchange(code: code, verifier: verifier)
-            Keychain.write("token", res.token)
+            SharedKeychain.write("token", res.token)
             UserDefaults.standard.set(res.email, forKey: "email")
             token = res.token
             email = res.email
@@ -67,7 +68,7 @@ final class AuthManager {
     }
 
     func signOut() {
-        Keychain.delete("token")
+        SharedKeychain.delete("token")
         UserDefaults.standard.removeObject(forKey: "email")
         token = nil
         email = nil

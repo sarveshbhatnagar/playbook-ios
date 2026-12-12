@@ -24,8 +24,11 @@ Everything the web app does is in the app too:
   five whys, and fixes that go back into the playbook or Learnings.
 - **Coach**: chat, the morning read and automatic debriefs.
 - **Robinhood** (More): connect, sync and disconnect.
-- **Widget**: streak, whether today is logged, open positions and trades to
-  review, on the Home Screen or Lock Screen.
+- **Widgets**: streak, whether today is logged, open positions and trades to
+  review, on the Home Screen or Lock Screen. The **large** widget logs the
+  day in place (still valid? held or tinkered? grade A–F, one tap each),
+  shows the week's grades, flags positions near their time exit, and has
+  shortcuts to a new trade, reviews and the coach.
 
 Edits save automatically. The app keeps a copy of the ledger on the phone, so
 it opens offline and saves pending changes when you're back online.
@@ -85,8 +88,8 @@ works too but has to be re-signed every 7 days.
    on **Developer Mode** (Settings → Privacy & Security).
 6. Open the app and tap **Sign in with Google**.
 7. Optional: long-press the Home Screen → **Edit → Add Widget → Playbook** for
-   your streak, today's log and open positions (small, medium and Lock Screen
-   sizes).
+   your streak, today's log and open positions. Pick the **large** size to log
+   the day without opening the app.
 
 The sign-in needs the mobile API to be live on revalent.ai (the revalent pull
 request that adds `api/mobile`). To try it against a local dev server

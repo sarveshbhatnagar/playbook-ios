@@ -6,6 +6,7 @@ struct RootView: View {
     @Environment(AuthManager.self) private var auth
     @Environment(LedgerStore.self) private var store
     @Environment(CoachModel.self) private var coach
+    @Environment(AppRouter.self) private var router
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -14,6 +15,8 @@ struct RootView: View {
                 SignInView()
             } else if !store.loaded {
                 LoadingView()
+            } else if Demo.isOn, UserDefaults.standard.string(forKey: "widget") == "large" {
+                WidgetPreviewScreen()
             } else {
                 MainTabView()
             }
@@ -22,6 +25,7 @@ struct RootView: View {
         .task(id: auth.token) {
             if auth.isSignedIn {
                 await store.refresh()
+                WidgetSync.applyPending(store)
                 await coach.loadStatus()
             } else {
                 store.reset()
@@ -29,8 +33,9 @@ struct RootView: View {
                 WidgetSync.clear()
             }
         }
+        .onOpenURL { router.open($0) }
         .onChange(of: store.ledger) { _, ledger in
-            if store.loaded, auth.isSignedIn { WidgetSync.update(ledger) }
+            if store.loaded, auth.isSignedIn { WidgetSync.update(ledger, server: auth.baseURL) }
         }
         .onChange(of: store.ledger.reviews[Dates.iso()]?.isLogged) { _, _ in
             // Logging today cancels today's reminder.
@@ -42,10 +47,11 @@ struct RootView: View {
             switch phase {
             case .active: Task {
                 await store.refresh()
+                if store.loaded { WidgetSync.applyPending(store) }
                 await Reminders.reschedule(ledger: store.ledger)
             }
             case .background:
-                if store.loaded, auth.isSignedIn { WidgetSync.update(store.ledger) }
+                if store.loaded, auth.isSignedIn { WidgetSync.update(store.ledger, server: auth.baseURL) }
                 Task { await store.flush() }
             default: break
             }
@@ -55,11 +61,11 @@ struct RootView: View {
 
 struct MainTabView: View {
     @Environment(LedgerStore.self) private var store
-    // `-tab N` on launch opens a tab (used for screenshots).
-    @State private var tab = UserDefaults.standard.integer(forKey: "tab")
+    @Environment(AppRouter.self) private var router
 
     var body: some View {
-        TabView(selection: $tab) {
+        @Bindable var router = router
+        TabView(selection: $router.tab) {
             TodayView()
                 .tabItem { Label("Today", systemImage: "sun.horizon") }
                 .tag(0)
@@ -78,6 +84,20 @@ struct MainTabView: View {
                 .badge(store.ledger.unreviewedClosed.count)
                 .tag(4)
         }
+        // Targets of widget links.
+        .sheet(isPresented: $router.newTrade) { TradeEditorView(tradeID: nil) }
+        .sheet(isPresented: Binding(get: { router.tradeId != nil }, set: { if !$0 { router.tradeId = nil } })) {
+            if let id = router.tradeId {
+                NavigationStack {
+                    TradeDetailView(tradeID: id)
+                        .navigationDestination(for: TradeRoute.self) { TradeDetailView(tradeID: $0.id) }
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("Done") { router.tradeId = nil } }
+                        }
+                }
+            }
+        }
+        .sheet(isPresented: $router.coach) { CoachView() }
     }
 }
 

@@ -4,10 +4,10 @@ import SwiftUI
 struct MoreView: View {
     @Environment(AuthManager.self) private var auth
     @Environment(LedgerStore.self) private var store
-    // `-open reviews` on launch pushes Reviews (used for screenshots).
-    @State private var openReviews = UserDefaults.standard.string(forKey: "open") == "reviews"
+    @Environment(AppRouter.self) private var router
 
     var body: some View {
+        @Bindable var router = router
         NavigationStack {
             List {
                 Section {
@@ -64,7 +64,7 @@ struct MoreView: View {
             .scrollContentBackground(.hidden)
             .background(Theme.bg)
             .navigationTitle("More")
-            .navigationDestination(isPresented: $openReviews) { ReviewsView() }
+            .navigationDestination(isPresented: $router.reviews) { ReviewsView() }
         }
     }
 

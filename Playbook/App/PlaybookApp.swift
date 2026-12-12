@@ -5,6 +5,7 @@ struct PlaybookApp: App {
     @State private var auth: AuthManager
     @State private var store: LedgerStore
     @State private var coach: CoachModel
+    @State private var router = AppRouter()
 
     init() {
         let auth = AuthManager()
@@ -19,6 +20,7 @@ struct PlaybookApp: App {
                 .environment(auth)
                 .environment(store)
                 .environment(coach)
+                .environment(router)
                 .preferredColorScheme(.dark)
                 .tint(Theme.gold)
         }
