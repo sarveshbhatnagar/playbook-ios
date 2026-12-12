@@ -24,6 +24,8 @@ Everything the web app does is in the app too:
   five whys, and fixes that go back into the playbook or Learnings.
 - **Coach**: chat, the morning read and automatic debriefs.
 - **Robinhood** (More): connect, sync and disconnect.
+- **Widget**: streak, whether today is logged, open positions and trades to
+  review, on the Home Screen or Lock Screen.
 
 Edits save automatically. The app keeps a copy of the ledger on the phone, so
 it opens offline and saves pending changes when you're back online.
@@ -68,17 +70,23 @@ paid team (like the arvyax one) signs the app for a year; a free Apple ID
 works too but has to be re-signed every 7 days.
 
 1. Clone this repo and open `Playbook.xcodeproj`.
-2. Select the **Playbook** target → **Signing & Capabilities**:
-   - **Team**: choose your developer team.
-   - **Bundle Identifier**: `ai.revalent.playbook` is the default. If Xcode
-     says it's taken, change it to something unique, e.g.
-     `com.arvyax.playbook`.
-3. Plug in your iPhone (or pick it over Wi-Fi), select it as the run
+2. Select the **Playbook** target → **Signing & Capabilities** and choose your
+   developer **Team**. Do the same for the **PlaybookWidget** target (the
+   Home Screen widget).
+3. If Xcode says `ai.revalent.playbook` is taken: select the project (the
+   blue icon) → **Build Settings**, search for `APP_BUNDLE_ID`, and change it
+   to something unique, e.g. `com.arvyax.playbook`. The widget's bundle id
+   and the shared App Group (`group.<that id>`) follow it automatically, and
+   Xcode registers the App Group with your team on the first build.
+4. Plug in your iPhone (or pick it over Wi-Fi), select it as the run
    destination, and press **Run** (⌘R).
-4. The first time, iOS asks you to trust the developer: **Settings → General →
+5. The first time, iOS asks you to trust the developer: **Settings → General →
    VPN & Device Management** → your team → **Trust**. You may also need to turn
    on **Developer Mode** (Settings → Privacy & Security).
-5. Open the app and tap **Sign in with Google**.
+6. Open the app and tap **Sign in with Google**.
+7. Optional: long-press the Home Screen → **Edit → Add Widget → Playbook** for
+   your streak, today's log and open positions (small, medium and Lock Screen
+   sizes).
 
 The sign-in needs the mobile API to be live on revalent.ai (the revalent pull
 request that adds `api/mobile`). To try it against a local dev server
