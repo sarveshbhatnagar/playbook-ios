@@ -28,7 +28,10 @@ Everything the web app does is in the app too:
   review, on the Home Screen or Lock Screen. The **large** widget logs the
   day in place (still valid? held or tinkered? grade A–F, one tap each),
   shows the week's grades, flags positions near their time exit, and has
-  shortcuts to a new trade, reviews and the coach.
+  shortcuts to a new trade, reviews and the coach. On the **Lock Screen**:
+  "Log the day" asks one question at a time with tap-to-answer buttons,
+  "Open positions" lists positions by nearest time exit, and the round
+  widget is a streak ring that fills as you log.
 
 Edits save automatically. The app keeps a copy of the ledger on the phone, so
 it opens offline and saves pending changes when you're back online.

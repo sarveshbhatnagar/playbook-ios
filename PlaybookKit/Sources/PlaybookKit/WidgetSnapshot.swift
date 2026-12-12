@@ -242,3 +242,53 @@ public enum WidgetLogQueue {
     }
     #endif
 }
+
+// MARK: - One question at a time (Lock Screen)
+
+public struct LogQuestion: Equatable, Sendable {
+    public struct Option: Equatable, Sendable, Identifiable {
+        public let label: String
+        public let value: String
+        public var id: String { value }
+    }
+
+    public let field: DayField
+    public let prompt: String
+    public let options: [Option]
+}
+
+public extension WidgetSnapshot {
+    /// The next unanswered question of today's log, or nil once it's done.
+    var nextQuestion: LogQuestion? {
+        let d = today ?? DayLog()
+        if asksValid, d.valid.isEmpty {
+            return LogQuestion(field: .valid, prompt: "Still valid?", options: [.init(label: "Yes", value: "yes"), .init(label: "No", value: "no")])
+        }
+        if d.meddle.isEmpty {
+            return LogQuestion(field: .meddle, prompt: "Held or tinkered?", options: [.init(label: "Held", value: "held"), .init(label: "Tinkered", value: "tinkered")])
+        }
+        if d.grade.isEmpty {
+            return LogQuestion(field: .grade, prompt: "Grade the day", options: ["A", "B", "C", "D", "F"].map { .init(label: $0, value: $0) })
+        }
+        return nil
+    }
+
+    /// How much of today's log is answered, 0…1 (for the Lock Screen ring).
+    var logProgress: Double {
+        let d = today ?? DayLog()
+        let parts = asksValid ? [d.valid, d.meddle, d.grade] : [d.meddle, d.grade]
+        return Double(parts.filter { !$0.isEmpty }.count) / Double(parts.count)
+    }
+
+    /// Open positions ordered by the nearest time exit, then the newest.
+    var byTimeExit: [Position] {
+        open.enumerated().sorted { a, b in
+            switch (a.element.timeExitDays, b.element.timeExitDays) {
+            case let (x?, y?): return x != y ? x < y : a.offset < b.offset
+            case (.some, nil): return true
+            case (nil, .some): return false
+            default: return a.offset < b.offset
+            }
+        }.map(\.element)
+    }
+}
