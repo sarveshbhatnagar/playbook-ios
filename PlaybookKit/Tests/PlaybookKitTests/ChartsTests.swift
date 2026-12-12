@@ -1,0 +1,162 @@
+import XCTest
+@testable import PlaybookKit
+
+final class ChartsTests: XCTestCase {
+    private func series(_ closes: [Double], start: Int = 1, vol: Double = 100) -> BarSeries {
+        let d = closes.indices.map { String(format: "2026-03-%02d", start + $0) }
+        return BarSeries(d: d, o: closes, h: closes.map { $0 + 1 }, l: closes.map { $0 - 1 }, c: closes, v: closes.map { _ in vol })
+    }
+
+    func testIndicatorsMatchWeb() {
+        let v: [Double] = [1, 2, 3, 4, 5]
+        XCTAssertEqual(Indicators.sma(v, 3), [nil, nil, 2, 3, 4])
+        let e = Indicators.ema(v, 3)
+        XCTAssertNil(e[1])
+        XCTAssertEqual(e[2]!, 2.25, accuracy: 1e-9) // 1 → 1.5 → 2.25
+        let r = Indicators.rsi(v, 2)
+        XCTAssertNil(r[1])
+        XCTAssertEqual(r[2]!, 100, accuracy: 1e-3, "only gains")
+        XCTAssertEqual(Indicators.bollinger(v, 5)[4]!.m, 3)
+        XCTAssertEqual(Indicators.macd(Array(repeating: 10, count: 40)).hist.last!!, 0, accuracy: 1e-9)
+        XCTAssertEqual(Indicators.anchorIndex(["2026-01-02", "2026-01-05"], "2026-01-04"), 0)
+        XCTAssertEqual(Indicators.anchorIndex(["2026-01-02"], "2025-12-31"), -1)
+    }
+
+    func testBuildIndexChainsReturnsOnSharedDates() {
+        let def = IndexDef(id: "ix", name: "Pair", members: [IndexMember(t: "aaa"), IndexMember(t: "BBB"), IndexMember(t: "ZZZ")])
+        let a = series([10, 11, 12, 13, 14])
+        // BBB starts a day later, so the index runs on the 4 shared dates.
+        let b = series([20, 20, 20, 20], start: 2)
+        let built = IndexEngine.build(def, series: ["AAA": a, "BBB": b])!
+        XCTAssertEqual(built.tickers, ["AAA", "BBB"])
+        XCTAssertEqual(built.missing, ["ZZZ"])
+        XCTAssertEqual(built.bars.count, 3)
+        XCTAssertEqual(built.bars.first!.d, "2026-03-03")
+        // Equal weight: AAA +9.09%, BBB flat → 100 * (1 + 0.0909/2)
+        XCTAssertEqual(built.bars.first!.c, 100 * (1 + (12.0 / 11 - 1) / 2), accuracy: 1e-9)
+        XCTAssertGreaterThanOrEqual(built.bars.first!.h, built.bars.first!.c)
+        XCTAssertNil(IndexEngine.build(IndexDef(name: "x", members: []), series: [:]))
+    }
+
+    func testWeeklyRollup() {
+        let bars = ["2026-03-02", "2026-03-03", "2026-03-09"].enumerated().map { i, d in
+            IndexBar(d: d, o: Double(i), h: Double(10 + i), l: Double(i), c: Double(i), v: 1, dv: 1)
+        }
+        let w = IndexEngine.weekly(bars)
+        XCTAssertEqual(w.count, 2)
+        XCTAssertEqual(w[0].d, "2026-03-03")
+        XCTAssertEqual(w[0].h, 11)
+        XCTAssertEqual(w[0].v, 2)
+    }
+
+    func testSettingsNormaliseAndRoundTrip() throws {
+        let raw: JSONValue = .object([
+            "range": "5Y", "tf": "W", "chartId": "gone",
+            "inds": .object(["sma1": .object(["on": false, "p": 900])]),
+            "anchors": .object(["ix": .array(["2026-01-01", "bad", "2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01"])]),
+        ])
+        let s = ChartSettings(json: raw)
+        XCTAssertEqual(s.range, "6M")
+        XCTAssertEqual(s.tf, .W)
+        XCTAssertEqual(s.indicator("sma1"), IndicatorSetting(on: false, p: 400))
+        XCTAssertTrue(s.indicator("rsi").on)
+        XCTAssertEqual(s.anchors["ix"], ["2026-01-01", "2026-02-01", "2026-03-01"])
+
+        var l = Ledger()
+        l.indices = [IndexDef(id: "ix", name: "Mine", weighting: .dollar, members: [IndexMember(t: "SPY", w: "")])]
+        l.chartSettings = s
+        XCTAssertNil(l.chartSettings.chartId, "a dangling chartId is pruned")
+        XCTAssertEqual(l.chartSettings.anchors["ix"]?.count, 3)
+        XCTAssertEqual(l.indices.first?.weighting, .dollar)
+    }
+
+    func testSupportResistance() {
+        var l = Ledger(raw: ["reviews": .object(["2026-03-02": .object(["grade": "B"])])])
+        l.setSr(date: "2026-03-02", key: "ix:a", side: .support, price: 99.456)
+        l.setSr(date: "2026-03-03", key: "ix:a", side: .resistance, price: 105)
+        XCTAssertEqual(l.sr(date: "2026-03-02", key: "ix:a").support, 99.46)
+        XCTAssertEqual(l.reviews["2026-03-02"]?.grade, "B", "the day's log is kept")
+        XCTAssertEqual(l.srHistory(key: "ix:a").map(\.date), ["2026-03-03", "2026-03-02"])
+        l.setSr(date: "2026-03-03", key: "ix:a", side: .resistance, price: nil)
+        XCTAssertEqual(l.srHistory(key: "ix:a").count, 1)
+
+        let bar = IndexBar(d: "x", o: 10, h: 12, l: 8, c: 11, v: 1, dv: 1)
+        XCTAssertEqual(Levels.side(for: 13, bar: bar), .resistance)
+        XCTAssertEqual(Levels.side(for: 8.5, bar: bar), .support)
+        XCTAssertEqual(Levels.snap(11.9, bars: [bar], tolerance: 0.5), 12)
+        XCTAssertEqual(Levels.snap(10, bars: [bar], tolerance: 0.5), 10)
+    }
+}
+
+final class ReviewTests: XCTestCase {
+    private func ledger() -> Ledger {
+        var l = Ledger()
+        var pb = Playbook.new(type: .stocks)
+        pb.raw["id"] = "pb1"
+        pb.entryChecklist = ["Wait for the trigger", "Size to 1R"]
+        pb.checklist = ["Size to 1R", "No adds"]
+        l.playbooks = [pb]
+        l.trades = [
+            Trade(raw: ["id": "t1", "pbId": "pb1", "ticker": "NVDA", "status": "closed", "entry": "2026-03-03", "exit": "2026-03-09", "stop": "$100", "contracts": "2", "matched": "no", "mistake": "Moved the stop", "lesson": "Leave it"]),
+            Trade(raw: ["id": "t2", "pbId": "pb1", "ticker": "AMD", "status": "closed", "entry": "2026-03-01", "exit": "2026-03-02"]),
+            Trade(raw: ["id": "t3", "status": "open", "entry": "2026-03-05"]),
+        ]
+        return l
+    }
+
+    func testRulesWhysAndCost() {
+        let l = ledger()
+        let groups = ReviewLogic.ruleGroups(l.playbooks.first)
+        XCTAssertEqual(groups.map(\.label), ["Entry", "Learned from past reviews"])
+        XCTAssertEqual(groups.last?.rules, ["No adds"], "duplicates are dropped")
+        XCTAssertEqual(ReviewLogic.whyQuestion(["Because I widened the stop.", ""], 1), "Why: I widened the stop?")
+        XCTAssertTrue(ReviewLogic.whyLocked(["", ""], 1))
+        XCTAssertEqual(ReviewLogic.rootCause(["a", "b", "", "", ""]), "b")
+        XCTAssertEqual(ReviewLogic.mistakeCost(stop: 100, pinnedCloses: [98, 95], multiplier: 200), -1000)
+        XCTAssertEqual(ReviewLogic.mistakeCost(stop: 100, pinnedCloses: [101], multiplier: 1), 0)
+        XCTAssertEqual(ReviewLogic.parseNum("$1,250.5 risk"), 1250.5)
+        let dates = ["2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06", "2026-03-09", "2026-03-10"]
+        let w = ReviewLogic.window(dates, entry: "2026-03-03", exit: "2026-03-08", pad: 1)
+        XCTAssertEqual(w.from, "2026-03-02")
+        XCTAssertEqual(w.to, "2026-03-09")
+    }
+
+    func testSaveReviewWritesAllThreeLists() {
+        var l = ledger()
+        XCTAssertEqual(l.unreviewedClosed.map(\.id), ["t2", "t1"])
+        var d = ReviewDraft(tradeId: "t1")
+        d.prefill(from: l.trade(id: "t1")!)
+        d.from = "2026-03-02"; d.to = "2026-03-10"
+        XCTAssertEqual(d.verdict, .mistake)
+        XCTAssertEqual(d.text, "Moved the stop\n\nLesson: Leave it")
+        XCTAssertEqual(d.blocker, "Pin at least one bar on the chart")
+        d.togglePin("2026-03-05"); d.togglePin("2026-03-04")
+        XCTAssertEqual(d.pins, ["2026-03-04", "2026-03-05"])
+        XCTAssertEqual(d.blocker, "Answer at least the first why")
+        d.whys[0] = "Fear"; d.whys[1] = "No plan for gaps"
+        d.fix = "Set the stop as an order"
+        d.promote = true
+        d.rule = "Wait for the trigger"
+        XCTAssertNil(d.blocker)
+        let r = l.saveReview(d, cost: -400, anchors: [], inds: nil, now: Date(timeIntervalSince1970: 1_000))
+        XCTAssertEqual(l.tradeReviews.count, 1)
+        XCTAssertEqual(r.cost, -400)
+        XCTAssertEqual(l.playbooks[0].checklist.last, "Set the stop as an order")
+        XCTAssertEqual(l.learnings.first?.text, "No plan for gaps")
+        XCTAssertEqual(l.learnings.first?.tag, "Wait for the trigger")
+        XCTAssertEqual(l.unreviewedClosed.map(\.id), ["t2"])
+
+        // Editing replaces in place and fires no side effects again.
+        var e = ReviewDraft(review: l.tradeReviews[0])
+        e.text = "Edited"
+        l.saveReview(e, cost: -400, anchors: [], inds: nil)
+        XCTAssertEqual(l.tradeReviews.count, 1)
+        XCTAssertEqual(l.tradeReviews[0].text, "Edited")
+        XCTAssertEqual(l.playbooks[0].checklist.filter { $0 == "Set the stop as an order" }.count, 1)
+        XCTAssertEqual(l.learnings.count, 1)
+
+        l.reviewSkips = ["t2", "gone"]
+        XCTAssertEqual(l.reviewSkips, ["t2"])
+        XCTAssertTrue(l.unreviewedClosed.isEmpty)
+    }
+}

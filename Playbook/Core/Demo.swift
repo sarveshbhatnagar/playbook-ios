@@ -37,9 +37,49 @@ enum Demo {
             {"id":"ln2","date":"\(day(-6))","ts":2,"text":"The time exit is part of the plan, not a suggestion.","tag":"Exits","pinned":false}
           ],
           "coachDaily": {"date":"\(Dates.iso())","text":"Your last three closes matched the playbook and averaged +1.2R. The one drift was NFLX, sized up after a win. Today: one setup, planned size, no adds."},
-          "tradeReviews": [], "reviewSkips": [], "learnInsights": null, "preTradeQs": [], "indices": [], "chartSettings": null, "rhIgnored": []
+          "tradeReviews": [], "reviewSkips": [], "learnInsights": null, "preTradeQs": [], "indices": [{"id":"ix1","name":"Semis","weighting":"equal","members":[{"t":"NVDA","w":""},{"t":"AMD","w":""},{"t":"AVGO","w":""}]},{"id":"ix2","name":"SPY","weighting":"equal","members":[{"t":"SPY","w":""}]}],
+          "chartSettings": {"chartId":"ix1","range":"3M","tf":"D","volWidth":true,"volBright":true,"inds":{"sma1":{"on":true,"p":20},"sma2":{"on":true,"p":50},"rsi":{"on":true,"p":14}},"anchors":{}}, "rhIgnored": []
         }
         """
-        return (try? JSONDecoder().decode(Ledger.self, from: Data(json.utf8))) ?? Ledger()
+        var l = (try? JSONDecoder().decode(Ledger.self, from: Data(json.utf8))) ?? Ledger()
+        // Support / resistance readings on the last few demo bars.
+        if let ix = l.indices.first, let built = IndexEngine.build(ix, series: Dictionary(uniqueKeysWithValues: ix.tickers.map { ($0, bars($0)) })) {
+            for b in built.bars.suffix(12).enumerated().filter({ $0.offset % 3 == 0 }).map(\.element) {
+                l.setSr(date: b.d, key: ix.srKey, side: .support, price: b.l * 0.99)
+                l.setSr(date: b.d, key: ix.srKey, side: .resistance, price: b.h * 1.01)
+            }
+        }
+        return l
+    }
+
+    /// A deterministic random walk of weekday bars ending today.
+    static func bars(_ ticker: String) -> BarSeries {
+        var seed: UInt64
+        seed = ticker.unicodeScalars.reduce(UInt64(7)) { $0 &* 31 &+ UInt64($1.value) }
+        func rnd() -> Double {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            return Double(seed >> 11) / Double(1 << 53)
+        }
+        let cal = Calendar.current
+        var days: [String] = []
+        var d = Date()
+        while days.count < 300 {
+            let wd = cal.component(.weekday, from: d)
+            if wd != 1, wd != 7 { days.append(Dates.iso(d)) }
+            d = cal.date(byAdding: .day, value: -1, to: d)!
+        }
+        days.reverse()
+        var price = 50 + rnd() * 150
+        var o: [Double] = [], h: [Double] = [], lo: [Double] = [], c: [Double] = [], v: [Double] = []
+        for _ in days {
+            let open = price * (1 + (rnd() - 0.5) * 0.01)
+            let close = open * (1 + (rnd() - 0.47) * 0.04)
+            o.append(open); c.append(close)
+            h.append(max(open, close) * (1 + rnd() * 0.015))
+            lo.append(min(open, close) * (1 - rnd() * 0.015))
+            v.append(1_000_000 * (0.5 + rnd() * 2))
+            price = close
+        }
+        return BarSeries(d: days, o: o, h: h, l: lo, c: c, v: v)
     }
 }

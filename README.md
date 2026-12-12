@@ -15,9 +15,15 @@ sync between the phone and the web.
 | **Stats** | Streak, held rate, record, playbook match rate, total P&L, cumulative R, and a breakdown by playbook. |
 | **More** | Learnings (tagged, pinnable), the full journal, account and sync status. |
 
-Charts, trade reviews, the AI coach and Robinhood connect stay on the web for
-now; the More tab links there. Robinhood-imported trades show up in the app
-and keep syncing.
+Everything the web app does is in the app too:
+
+- **Today, Trades, Playbooks**: daily log, trade logging and closing, setups.
+- **Charts**: custom index baskets as candles with SMA/EMA/VWAP/Bollinger,
+  RSI and MACD, AVWAP anchors and daily support/resistance readings.
+- **Reviews** (More): the backlog of closed trades, pinned chart snapshots,
+  five whys, and fixes that go back into the playbook or Learnings.
+- **Coach**: chat, the morning read and automatic debriefs.
+- **Robinhood** (More): connect, sync and disconnect.
 
 Edits save automatically. The app keeps a copy of the ledger on the phone, so
 it opens offline and saves pending changes when you're back online.
