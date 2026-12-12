@@ -94,9 +94,7 @@ works too but has to be re-signed every 7 days.
    your streak, today's log and open positions. Pick the **large** size to log
    the day without opening the app.
 
-The sign-in needs the mobile API to be live on revalent.ai (the revalent pull
-request that adds `api/mobile`). To try it against a local dev server
-instead, go to **More → Server** and enter its URL.
+The app always talks to revalent.ai.
 
 ## Development
 

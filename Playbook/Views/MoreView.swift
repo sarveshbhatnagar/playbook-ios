@@ -56,7 +56,6 @@ struct MoreView: View {
                     }
                 }
                 Section {
-                    NavigationLink("Server") { ServerSettingsView() }
                 } footer: {
                     Text("Playbook \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
                 }
@@ -244,40 +243,5 @@ extension JournalView {
             }
             .task { await coach.refreshNotesRead(store: store) }
         }
-    }
-}
-
-struct ServerSettingsView: View {
-    @Environment(AuthManager.self) private var auth
-    @Environment(LedgerStore.self) private var store
-    @State private var url = ""
-
-    var body: some View {
-        Form {
-            Section {
-                TextField("https://revalent.ai", text: $url)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-            } footer: {
-                Text("Changing the server signs you out.")
-            }
-            Button("Use this server") {
-                guard let u = URL(string: url.trimmingCharacters(in: .whitespaces)), u.scheme != nil else { return }
-                auth.signOut()
-                store.reset()
-                auth.baseURL = u
-            }
-            Button("Reset to revalent.ai") {
-                auth.signOut()
-                store.reset()
-                auth.baseURL = APIClient.defaultBaseURL
-                url = APIClient.defaultBaseURL.absoluteString
-            }
-        }
-        .scrollContentBackground(.hidden)
-        .background(Theme.bg)
-        .navigationTitle("Server")
-        .onAppear { url = auth.baseURL.absoluteString }
     }
 }

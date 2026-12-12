@@ -15,19 +15,18 @@ final class AuthManager {
     var signingIn = false
     var error: String?
 
-    /// Server to talk to. Settings can point it at a dev server.
-    var baseURL: URL {
-        didSet { UserDefaults.standard.set(baseURL.absoluteString, forKey: "apiBaseURL") }
-    }
+    /// Always revalent.ai; the app no longer lets you pick a server.
+    let baseURL = APIClient.defaultBaseURL
 
     init() {
         if !Demo.isOn { SharedKeychain.migrate("token") }
         token = Demo.isOn ? "demo" : SharedKeychain.read("token")
         email = Demo.isOn ? "demo@example.com" : UserDefaults.standard.string(forKey: "email")
-        if let s = UserDefaults.standard.string(forKey: "apiBaseURL"), let u = URL(string: s) {
-            baseURL = u
-        } else {
-            baseURL = APIClient.defaultBaseURL
+        // Older builds let you point the app at another server. A token from
+        // there won't work on revalent.ai, so sign out once and forget it.
+        if let old = UserDefaults.standard.string(forKey: "apiBaseURL") {
+            UserDefaults.standard.removeObject(forKey: "apiBaseURL")
+            if !Demo.isOn, URL(string: old) != APIClient.defaultBaseURL { signOut() }
         }
     }
 

@@ -64,19 +64,53 @@ enum Reminders {
 
 struct ReminderSettingsView: View {
     @Environment(LedgerStore.self) private var store
-    @State private var enabled = Reminders.enabled
-    @State private var time = Calendar.current.date(
-        bySettingHour: Reminders.minutes / 60, minute: Reminders.minutes % 60, second: 0, of: Date()
-    ) ?? Date()
+    // Read straight from UserDefaults on every render. Plain @State seeded in
+    // init went stale: the More list builds this view before it is pushed,
+    // so coming back showed the old time (4:30) instead of the saved one.
+    @AppStorage(Reminders.enabledKey) private var enabled = false
+    @AppStorage(Reminders.minutesKey) private var minutes = 16 * 60 + 30
     @State private var denied = false
+
+    private var isOn: Binding<Bool> {
+        Binding(
+            get: { enabled },
+            set: { on in
+                enabled = on
+                Task {
+                    if on, !(await Reminders.requestAndEnable()) {
+                        enabled = false
+                        denied = true
+                    }
+                    await Reminders.reschedule(ledger: store.ledger)
+                }
+            }
+        )
+    }
+
+    private var time: Binding<Date> {
+        Binding(
+            get: {
+                Calendar.current.date(
+                    bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: Date()
+                ) ?? Date()
+            },
+            set: { t in
+                let c = Calendar.current.dateComponents([.hour, .minute], from: t)
+                let new = (c.hour ?? 16) * 60 + (c.minute ?? 30)
+                guard new != minutes else { return }
+                minutes = new
+                Task { await Reminders.reschedule(ledger: store.ledger) }
+            }
+        )
+    }
 
     var body: some View {
         List {
             Section {
-                Toggle("Remind me to log the day", isOn: $enabled)
+                Toggle("Remind me to log the day", isOn: isOn)
                     .tint(Theme.gold)
                 if enabled {
-                    DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
+                    DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
                 }
             } footer: {
                 Text(denied
@@ -87,21 +121,5 @@ struct ReminderSettingsView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.bg)
         .navigationTitle("Daily reminder")
-        .onChange(of: enabled) { _, on in
-            Task {
-                if on {
-                    let ok = await Reminders.requestAndEnable()
-                    if !ok { enabled = false; denied = true }
-                } else {
-                    Reminders.enabled = false
-                }
-                await Reminders.reschedule(ledger: store.ledger)
-            }
-        }
-        .onChange(of: time) { _, t in
-            let c = Calendar.current.dateComponents([.hour, .minute], from: t)
-            Reminders.minutes = (c.hour ?? 16) * 60 + (c.minute ?? 30)
-            Task { await Reminders.reschedule(ledger: store.ledger) }
-        }
     }
 }
