@@ -164,6 +164,10 @@ struct LargeWidgetView: View {
                 if s.open.count > room {
                     Text("+\(s.open.count - room) more").font(.caption2).foregroundStyle(WPalette.dim)
                 }
+                if s.open.count < room, let w = s.watching {
+                    Text("Watching: \(w)").font(.caption2).foregroundStyle(WPalette.text2).lineLimit(2)
+                        .padding(.top, 2)
+                }
             }
         }
     }
@@ -195,8 +199,12 @@ struct LargeWidgetView: View {
 
     private func levels(_ p: WidgetSnapshot.Position) -> String {
         var parts: [String] = []
-        if !p.stop.isEmpty { parts.append("stop \(p.stop)") }
-        if let t = p.target, !t.isEmpty { parts.append("target \(t)") }
+        // A stop written as a number gets a label; one written in words reads on its own.
+        func labelled(_ v: String, _ label: String) -> String {
+            v.first.map { $0.isNumber || $0 == "$" } == true ? "\(label) \(v)" : v
+        }
+        if !p.stop.isEmpty { parts.append(labelled(p.stop, "stop")) }
+        if let t = p.target, !t.isEmpty { parts.append(labelled(t, "target")) }
         return parts.isEmpty ? p.playbook : parts.joined(separator: " · ")
     }
 
